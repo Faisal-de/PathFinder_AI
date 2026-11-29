@@ -113,7 +113,7 @@ class UserDataService {
       'careerFit': careerFit,
       'futureProof': futureProof,
       'hasEvaluatedScores': true,
-      if (marketSummary != null) 'marketSummary': marketSummary,
+      'marketSummary': ?marketSummary,
     });
   }
 
@@ -184,8 +184,8 @@ class UserDataService {
   static Map<String, Object> _toMap(UserRecord user) {
     return {
       'careerGoal': user.careerGoal,
-      if (user.careerFit != null) 'careerFit': user.careerFit!,
-      if (user.futureProof != null) 'futureProof': user.futureProof!,
+      'careerFit': ?user.careerFit,
+      'futureProof': ?user.futureProof,
       'completedPhaseIds': user.completedPhaseIds,
       'focusDomains': user.focusDomains,
     };

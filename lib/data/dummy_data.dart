@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 /// Sample profile defaults. Replaced dynamically with Firebase user details when available.
 class DummyUser {
   static const name = 'Computer Science Student';
-  static const email = 'student@smiu.edu.pk';
+  static const email = 'student@example.com';
   static const program = 'BS Computer Science • Semester 6';
 }
 
