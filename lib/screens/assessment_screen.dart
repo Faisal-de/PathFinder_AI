@@ -1,16 +1,25 @@
 import 'package:flutter/material.dart';
 import 'package:pathfinder_ai/data/dummy_data.dart';
 import 'package:pathfinder_ai/screens/results_screen.dart';
+import 'package:pathfinder_ai/services/gemini_service.dart';
 import 'package:pathfinder_ai/services/user_data_service.dart';
 import 'package:pathfinder_ai/theme/app_theme.dart';
+import 'package:pathfinder_ai/widgets/score_gauge.dart';
 
-/// Assessment tab. [_step] is the current question. [_answers] stores
-/// the selected option index for each question.
+/// Multi-step Diagnostic Calibration Console.
 class AssessmentScreen extends StatefulWidget {
-  const AssessmentScreen({super.key, required this.onScoresSaved});
+  const AssessmentScreen({
+    super.key,
+    required this.onScoresSaved,
+    this.careerGoal = starterCareerGoal,
+    this.completedPhasesCount = 0,
+    this.cvProfile,
+  });
 
-  /// Called after scores are stored so Home can reload them.
   final Future<void> Function() onScoresSaved;
+  final String careerGoal;
+  final int completedPhasesCount;
+  final Map<String, dynamic>? cvProfile;
 
   @override
   State<AssessmentScreen> createState() => _AssessmentScreenState();
@@ -18,18 +27,48 @@ class AssessmentScreen extends StatefulWidget {
 
 class _AssessmentScreenState extends State<AssessmentScreen> {
   int _step = 0;
+  bool _saving = false;
   late final List<int?> _answers = List<int?>.filled(
     assessmentQuestions.length,
     null,
   );
 
+  int _asInt(Object? value, int fallback) {
+    if (value is int) return value.clamp(35, 99);
+    if (value is num) return value.round().clamp(35, 99);
+    return fallback;
+  }
+
   Future<void> _openResults() async {
+    setState(() => _saving = true);
+    final questions = buildAdaptiveQuestions(_answers);
+
+    final summary = <String>[
+      for (var i = 0; i < questions.length; i++)
+        if (_answers[i] != null)
+          '${questions[i].category}: ${questions[i].prompt} -> ${questions[i].options[_answers[i]!]}',
+    ];
+
+    final metrics = await GeminiService.evaluateMarketMetrics(
+      careerGoal: widget.careerGoal,
+      completedPhasesCount: widget.completedPhasesCount,
+      totalPhases: roadmapPhases.length,
+      cvProfile: widget.cvProfile,
+      assessmentSummary: summary,
+    );
+
+    final fit = _asInt(metrics['careerFitScore'], careerFitScore);
+    final future = _asInt(metrics['futureProofIndex'], futureProofScore);
+    final marketSummary = metrics['marketSummary']?.toString();
+
     final error = await UserDataService.saveScores(
-      careerFit: careerFitScore,
-      futureProof: futureProofScore,
+      careerFit: fit,
+      futureProof: future,
+      marketSummary: marketSummary,
     );
     if (!mounted) return;
     if (error != null) {
+      setState(() => _saving = false);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(error),
@@ -42,12 +81,24 @@ class _AssessmentScreenState extends State<AssessmentScreen> {
 
     await widget.onScoresSaved();
     if (!mounted) return;
+    setState(() => _saving = false);
+
+    final enrichedProfile = <String, dynamic>{
+      ...?widget.cvProfile,
+      if (metrics['skillGaps'] is List) 'skillGaps': metrics['skillGaps'],
+      if (metrics['immediateActionItems'] is List)
+        'immediateActionItems': metrics['immediateActionItems'],
+      if (metrics['recommendedTracks'] is List)
+        'recommendedTracks': metrics['recommendedTracks'],
+    };
+
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => const ResultsScreen(
-          careerFit: careerFitScore,
-          futureProof: futureProofScore,
+        builder: (_) => ResultsScreen(
+          careerFit: fit,
+          futureProof: future,
+          cvProfile: enrichedProfile.isNotEmpty ? enrichedProfile : null,
         ),
       ),
     );
@@ -55,105 +106,226 @@ class _AssessmentScreenState extends State<AssessmentScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final question = assessmentQuestions[_step];
-    final lastStep = _step == assessmentQuestions.length - 1;
-    final progress = (_step + 1) / assessmentQuestions.length;
+    final questions = buildAdaptiveQuestions(_answers);
+    final question = questions[_step];
+    final lastStep = _step == questions.length - 1;
+    final selectedIndex = _answers[_step];
+    const letters = ['A', 'B', 'C', 'D', 'E'];
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 108),
       children: [
-        Text(
-          'Question ${_step + 1} of ${assessmentQuestions.length}',
-          style: const TextStyle(color: AppColors.accent),
+        // 1. Calibration Header & Segmented Progress
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            StatusPill(
+              label: question.category.toUpperCase(),
+              backgroundColor: AppColors.primaryLight,
+              textColor: AppColors.primary,
+            ),
+            Text(
+              '0${_step + 1} / 0${questions.length}',
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w900,
+                letterSpacing: 1.2,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ],
         ),
-        const SizedBox(height: 8),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(8),
-          child: LinearProgressIndicator(value: progress, minHeight: 8),
-        ),
-        const SizedBox(height: 16),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  question.prompt,
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            for (var i = 0; i < questions.length; i++) ...[
+              Expanded(
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 240),
+                  height: 5,
+                  decoration: BoxDecoration(
+                    color: i <= _step ? AppColors.primary : AppColors.border,
+                    borderRadius: BorderRadius.circular(99),
                   ),
                 ),
-                const SizedBox(height: 14),
-                for (var i = 0; i < question.options.length; i++)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: _OptionTile(
-                      label: question.options[i],
-                      selected: _answers[_step] == i,
-                      onTap: () => setState(() => _answers[_step] = i),
-                    ),
-                  ),
-              ],
-            ),
+              ),
+              if (i < questions.length - 1) const SizedBox(width: 6),
+            ],
+          ],
+        ),
+        const SizedBox(height: 20),
+
+        // 2. Question Prompt Panel
+        Container(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            gradient: AppColors.heroGradient,
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                question.prompt,
+                style: const TextStyle(
+                  fontSize: 19,
+                  fontWeight: FontWeight.w900,
+                  height: 1.3,
+                  letterSpacing: -0.4,
+                  color: AppColors.text,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                question.subtitle,
+                style: const TextStyle(
+                  fontSize: 13,
+                  color: AppColors.textSecondary,
+                  height: 1.4,
+                ),
+              ),
+            ],
           ),
         ),
         const SizedBox(height: 16),
-        if (_step > 0) ...[
-          OutlinedButton(
-            onPressed: () => setState(() => _step -= 1),
-            child: const Text('Back'),
-          ),
-          const SizedBox(height: 8),
-        ],
-        if (!lastStep)
-          ElevatedButton(
-            onPressed: () => setState(() => _step += 1),
-            child: const Text('Next'),
-          ),
-        if (lastStep)
-          ElevatedButton(
-            onPressed: _openResults,
-            child: const Text('View Career Fit & Pivot Bridge'),
-          ),
-      ],
-    );
-  }
-}
 
-/// One tappable answer. [selected] changes the border and fill.
-class _OptionTile extends StatelessWidget {
-  const _OptionTile({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: selected ? const Color(0xFFF3EBE7) : AppColors.card,
-      borderRadius: BorderRadius.circular(10),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(10),
-        child: Container(
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(
-              color: selected ? AppColors.primary : AppColors.border,
+        // 3. Option Tiles
+        for (var i = 0; i < question.options.length; i++) ...[
+          InkWell(
+            onTap: () => setState(() {
+              final changed = _answers[_step] != i;
+              _answers[_step] = i;
+              // Clear downstream answers when an earlier branching answer changes.
+              if (changed && (_step == 0 || _step == 1 || _step == 6)) {
+                for (var j = _step + 1; j < _answers.length; j++) {
+                  _answers[j] = null;
+                }
+              }
+            }),
+            borderRadius: BorderRadius.circular(16),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              padding: const EdgeInsets.all(15),
+              decoration: BoxDecoration(
+                color: selectedIndex == i
+                    ? AppColors.primaryLight
+                    : AppColors.card,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: selectedIndex == i
+                      ? AppColors.primary
+                      : AppColors.border,
+                  width: selectedIndex == i ? 1.6 : 1,
+                ),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 30,
+                    height: 30,
+                    decoration: BoxDecoration(
+                      color: selectedIndex == i
+                          ? AppColors.primary
+                          : AppColors.surfaceMuted,
+                      borderRadius: BorderRadius.circular(9),
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(
+                      letters[i % letters.length],
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w900,
+                        color: selectedIndex == i
+                            ? AppColors.primaryDark
+                            : AppColors.textSecondary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          question.options[i],
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: selectedIndex == i
+                                ? FontWeight.w800
+                                : FontWeight.w700,
+                            color: AppColors.text,
+                          ),
+                        ),
+                        if (i < question.optionDescriptions.length) ...[
+                          const SizedBox(height: 3),
+                          Text(
+                            question.optionDescriptions[i],
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: AppColors.textSecondary,
+                              height: 1.35,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  if (selectedIndex == i)
+                    const Icon(
+                      Icons.check_circle_rounded,
+                      color: AppColors.primary,
+                      size: 20,
+                    ),
+                ],
+              ),
             ),
           ),
-          child: Text(label),
+          const SizedBox(height: 10),
+        ],
+        const SizedBox(height: 14),
+
+        // 4. Navigation Controls
+        Row(
+          children: [
+            if (_step > 0) ...[
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: _saving
+                      ? null
+                      : () => setState(() => _step--),
+                  child: const Text('Previous'),
+                ),
+              ),
+              const SizedBox(width: 12),
+            ],
+            Expanded(
+              flex: 2,
+              child: ElevatedButton(
+                onPressed: (selectedIndex == null || _saving)
+                    ? null
+                    : () {
+                        if (lastStep) {
+                          _openResults();
+                        } else {
+                          setState(() => _step++);
+                        }
+                      },
+                child: _saving
+                    ? const SizedBox(
+                        height: 20,
+                        width: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.4,
+                          color: AppColors.primaryDark,
+                        ),
+                      )
+                    : Text(lastStep ? 'Compute Fit Report' : 'Next Question'),
+              ),
+            ),
+          ],
         ),
-      ),
+      ],
     );
   }
 }
