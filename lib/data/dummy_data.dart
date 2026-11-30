@@ -202,6 +202,8 @@ const assessmentQuestions = [
       'Websites & Full-Stack Apps',
       'Cloud & Backend Systems',
       'Cybersecurity & Defense',
+      'Other / Custom Interest',
+      'Not Sure Yet / Match Me Automatically',
     ],
     category: '01 • CAREER INTEREST',
     subtitle: 'Pick the tech area you would enjoy working in most.',
@@ -211,6 +213,8 @@ const assessmentQuestions = [
       'Building complete websites from the front page to the database.',
       'Running servers, APIs, and cloud platforms behind the scenes.',
       'Protecting apps, networks, and user data from hackers.',
+      'A niche or personal interest that is not in the list above.',
+      'Skip the preset tracks and let the quiz suggest a match.',
     ],
   ),
   AssessmentQuestion(
@@ -328,9 +332,43 @@ const assessmentQuestions = [
   ),
 ];
 
+/// First-question indexes for the open career-interest choices.
+const otherInterestIndex = 5;
+const notSureInterestIndex = 6;
+
+/// True when a custom interest names a software or tech field.
+/// Matches whole words only, so "painting" does not match "ai".
+bool interestLooksTechnical(String text) {
+  const keywords = {
+    'code',
+    'coding',
+    'programming',
+    'software',
+    'developer',
+    'dev',
+    'web',
+    'app',
+    'mobile',
+    'data',
+    'ai',
+    'ml',
+    'cloud',
+    'cyber',
+    'security',
+    'game',
+    'ui',
+    'ux',
+  };
+  final words = text.toLowerCase().split(RegExp(r'[^a-z0-9]+'));
+  return words.any(keywords.contains);
+}
+
 /// Builds an interconnected 8-step diagnostic where each question adapts
 /// to the user's earlier answers (chosen field, skill level, and goal).
-List<AssessmentQuestion> buildAdaptiveQuestions(List<int?> answers) {
+List<AssessmentQuestion> buildAdaptiveQuestions(
+  List<int?> answers, {
+  String? customInterest,
+}) {
   final trackIndex = answers.isNotEmpty ? (answers[0] ?? 0) : 0;
   final levelIndex = answers.length > 1 ? (answers[1] ?? 0) : 0;
   final goalIndex = answers.length > 6 ? (answers[6] ?? 0) : 0;
@@ -342,7 +380,16 @@ List<AssessmentQuestion> buildAdaptiveQuestions(List<int?> answers) {
     'Cloud & Backend',
     'Cybersecurity',
   ];
-  final trackName = trackNames[trackIndex.clamp(0, trackNames.length - 1)];
+  final typedInterest = customInterest?.trim() ?? '';
+  final handsOnCustom =
+      trackIndex == otherInterestIndex &&
+      !interestLooksTechnical(typedInterest);
+  final trackName = switch (trackIndex) {
+    notSureInterestIndex => 'a career that fits you',
+    otherInterestIndex =>
+      typedInterest.isEmpty ? 'your chosen field' : typedInterest,
+    _ => trackNames[trackIndex.clamp(0, trackNames.length - 1)],
+  };
   final isBeginner = levelIndex == 0;
 
   // Q1: Anchor career interest
@@ -418,7 +465,7 @@ List<AssessmentQuestion> buildAdaptiveQuestions(List<int?> answers) {
           'I have experience with containers, CI/CD, or cloud hosting.',
         ],
       ),
-    _ => AssessmentQuestion(
+    4 => AssessmentQuestion(
         'How much experience do you have in Cybersecurity?',
         [
           'Brand new to security',
@@ -435,6 +482,43 @@ List<AssessmentQuestion> buildAdaptiveQuestions(List<int?> answers) {
           'I can threat-model APIs, permissions, and cloud misconfigurations.',
         ],
       ),
+    _ => handsOnCustom
+        ? AssessmentQuestion(
+            'How much hands-on experience do you have with this so far?',
+            [
+              'Just starting out',
+              'Tried it a few times',
+              'Work on it in regular projects',
+              'Confident and portfolio-ready',
+            ],
+            category: '02 • GENERAL EXPERIENCE',
+            subtitle: 'Based on the interest you described.',
+            optionDescriptions: [
+              'I am curious and have only just begun.',
+              'I have practiced a little, mostly on my own.',
+              'I make or study this often enough to call it a habit.',
+              'I can show finished work and explain how I made it.',
+            ],
+          )
+        : AssessmentQuestion(
+            'How much coding experience do you have so far?',
+            [
+              'Brand new to coding',
+              'Built a few small class projects',
+              'Built full apps or websites',
+              'Very confident and internship-ready',
+            ],
+            category: '02 • GENERAL EXPERIENCE',
+            subtitle: trackIndex == notSureInterestIndex
+                ? 'We will match a path from your answers.'
+                : 'Based on the interest you described.',
+            optionDescriptions: [
+              'I am just starting and want a clear beginner path.',
+              'I can write simple programs and follow tutorials on my own.',
+              'I have connected screens, APIs, or databases in real projects.',
+              'I write clean code comfortably and can solve interview problems.',
+            ],
+          ),
   };
 
   // Q3: Core tooling / first step tailored to Q1 track + Q2 beginner vs experienced
@@ -519,7 +603,7 @@ List<AssessmentQuestion> buildAdaptiveQuestions(List<int?> answers) {
           'Automating tests and deploying updates safely.',
         ],
       ),
-    _ => AssessmentQuestion(
+    4 => AssessmentQuestion(
         isBeginner
             ? 'Which Cybersecurity area do you want to explore first?'
             : 'Which Cybersecurity skill is your strongest right now?',
@@ -538,6 +622,45 @@ List<AssessmentQuestion> buildAdaptiveQuestions(List<int?> answers) {
           'Spotting suspicious logs and defending live systems.',
         ],
       ),
+    _ => handsOnCustom
+        ? AssessmentQuestion(
+            isBeginner
+                ? 'What part of this interest do you want to try first?'
+                : 'What part of this interest feels strongest right now?',
+            [
+              'Practicing the basics',
+              'Making a complete piece of work',
+              'Learning from people who do this well',
+              'I am open to whatever fits me best',
+            ],
+            category: '03 • OPEN FOCUS',
+            subtitle: 'Keeps the next steps focused on $trackName.',
+            optionDescriptions: [
+              'Repeating the core skills until they feel natural.',
+              'Finishing something I can show or talk about.',
+              'Watching, asking, and copying good examples.',
+              'No single focus yet. Match the next steps to my answers.',
+            ],
+          )
+        : AssessmentQuestion(
+            isBeginner
+                ? 'Which kind of work do you want to try first?'
+                : 'Which kind of work feels strongest right now?',
+            [
+              'Building things people can see and use',
+              'Working with data, AI, or automation',
+              'Systems, cloud, and behind-the-scenes logic',
+              'I am open to whatever fits me best',
+            ],
+            category: '03 • OPEN FOCUS',
+            subtitle: 'Keeps the next steps broad until a track is clear.',
+            optionDescriptions: [
+              'Screens, apps, and experiences people tap or click.',
+              'Data, models, and tools that find patterns or automate work.',
+              'Servers, APIs, and the systems that keep products running.',
+              'No single area yet. Match the next steps to my answers.',
+            ],
+          ),
   };
 
   // Q4: Daily workstyle tailored to Q1 track
@@ -554,11 +677,17 @@ List<AssessmentQuestion> buildAdaptiveQuestions(List<int?> answers) {
           'Designing secure system rules',
           'Investigating alerts & logs',
         ],
-      _ => [
-          'Crafting screens & user interactions',
-          'Solving logic & backend architecture',
-          'Connecting features end-to-end',
-        ],
+      _ => handsOnCustom
+          ? [
+              'Practicing the craft itself',
+              'Studying examples and improving',
+              'Sharing finished work with others',
+            ]
+          : [
+              'Crafting screens & user interactions',
+              'Solving logic & backend architecture',
+              'Connecting features end-to-end',
+            ],
     },
     category: '04 • DAILY WORKSTYLE',
     subtitle: 'Matches you with specific roles inside $trackName.',
@@ -573,17 +702,25 @@ List<AssessmentQuestion> buildAdaptiveQuestions(List<int?> answers) {
           'Setting up safe authentication, encryption, and permissions.',
           'Monitoring systems and responding quickly to threats.',
         ],
-      _ => [
-          'Focusing on layout, polish, and smooth user experience.',
-          'Making sure data, APIs, and state stay fast and reliable.',
-          'Owning a feature from UI button all the way to the database.',
-        ],
+      _ => handsOnCustom
+          ? [
+              'Spending time doing the work until it feels natural.',
+              'Looking at strong examples and applying what I learn.',
+              'Showing finished work and hearing what people think.',
+            ]
+          : [
+              'Focusing on layout, polish, and smooth user experience.',
+              'Making sure data, APIs, and state stay fast and reliable.',
+              'Owning a feature from UI button all the way to the database.',
+            ],
     },
   );
 
   // Q5: Math & analytical comfort connected to Q1
   final q5 = AssessmentQuestion(
-    trackIndex == 1
+    handsOnCustom
+        ? 'How comfortable are you with the ideas and techniques behind $trackName?'
+        : trackIndex == 1
         ? 'Since Data Science & AI uses math daily, how comfortable are you with stats?'
         : 'How comfortable are you with logic, formulas, or data in $trackName?',
     [
@@ -593,30 +730,52 @@ List<AssessmentQuestion> buildAdaptiveQuestions(List<int?> answers) {
     ],
     category: '05 • ANALYTICAL FIT',
     subtitle: 'Helps balance theory vs. hands-on building in your roadmap.',
-    optionDescriptions: [
-      'Probability, averages, and spotting patterns in numbers feel natural.',
-      'I can handle everyday coding logic without trouble.',
-      'I learn fastest by building real screens and features.',
-    ],
+    optionDescriptions: handsOnCustom
+        ? [
+            'I like understanding why a method works, not only copying it.',
+            'I can follow the basic steps without trouble.',
+            'I learn fastest by doing the work itself.',
+          ]
+        : [
+            'Probability, averages, and spotting patterns in numbers feel natural.',
+            'I can handle everyday coding logic without trouble.',
+            'I learn fastest by building real screens and features.',
+          ],
   );
 
   // Q6: Collaboration style connected to Q2 experience
   final q6 = AssessmentQuestion(
     isBeginner
-        ? 'As a beginner in $trackName, how do you learn and build best?'
+        ? handsOnCustom
+              ? 'As a beginner in $trackName, how do you learn best?'
+              : 'As a beginner in $trackName, how do you learn and build best?'
+        : handsOnCustom
+        ? 'When working on $trackName, how do you work best?'
         : 'When building $trackName projects, how do you work best?',
-    [
-      'With a team or mentor',
-      'Solo with clear step-by-step goals',
-      'A mix of group planning & solo coding',
-    ],
+    handsOnCustom
+        ? [
+            'With a team or mentor',
+            'Solo with clear step-by-step goals',
+            'A mix of working with others and practicing alone',
+          ]
+        : [
+            'With a team or mentor',
+            'Solo with clear step-by-step goals',
+            'A mix of group planning & solo coding',
+          ],
     category: '06 • LEARNING & TEAM STYLE',
     subtitle: 'Shapes how we recommend projects and study habits.',
-    optionDescriptions: [
-      'Sharing ideas, asking questions, and building with classmates.',
-      'Working quietly at my own pace with a clear checklist.',
-      'Brainstorming together, then coding my part independently.',
-    ],
+    optionDescriptions: handsOnCustom
+        ? [
+            'Sharing ideas, asking questions, and learning with other people.',
+            'Working quietly at my own pace with a clear checklist.',
+            'Planning with others, then practicing my part on my own.',
+          ]
+        : [
+            'Sharing ideas, asking questions, and building with classmates.',
+            'Working quietly at my own pace with a clear checklist.',
+            'Brainstorming together, then coding my part independently.',
+          ],
   );
 
   // Q7: 6-Month Goal tailored to Q1 track + Q2 level
@@ -661,38 +820,18 @@ List<AssessmentQuestion> buildAdaptiveQuestions(List<int?> answers) {
   return [q1, q2, q3, q4, q5, q6, q7, q8];
 }
 
-/// Resolves a 4-phase roadmap tailored to the user's uploaded CV (or goal).
-/// Uses Gemini-generated `roadmapPhases` if present, otherwise matches the
-/// detected CV/goal domain (Data Science, Cybersecurity, Cloud, Web, UI/UX, Mobile).
+/// Resolves a 4-phase roadmap. Prefers a generated list, then CV phases,
+/// then a keyword catalog, then the static sample phases.
 List<RoadmapPhase> resolveRoadmapPhases({
   Map<String, dynamic>? cvProfile,
   String careerGoal = starterCareerGoal,
+  List<Map<String, dynamic>>? generatedPhases,
 }) {
-  final rawPhases = cvProfile?['roadmapPhases'];
-  if (rawPhases is List && rawPhases.isNotEmpty) {
-    final parsed = <RoadmapPhase>[];
-    for (var i = 0; i < rawPhases.length; i++) {
-      final item = rawPhases[i];
-      if (item is Map) {
-        final m = Map<String, dynamic>.from(item);
-        final rawMilestones = m['milestones'];
-        final milestones = rawMilestones is List
-            ? [for (final s in rawMilestones) s.toString()]
-            : const <String>[];
-        parsed.add(
-          RoadmapPhase(
-            m['id']?.toString() ?? 'phase_${i + 1}',
-            m['title']?.toString() ?? 'Phase ${i + 1}',
-            m['detail']?.toString() ?? '',
-            phaseTag: m['phaseTag']?.toString() ?? 'PHASE 0${i + 1}',
-            duration: m['duration']?.toString() ?? '2 Weeks',
-            milestones: milestones,
-          ),
-        );
-      }
-    }
-    if (parsed.isNotEmpty) return parsed;
-  }
+  final fromGenerated = _phasesFromMaps(generatedPhases);
+  if (fromGenerated.isNotEmpty) return fromGenerated;
+
+  final fromCv = _phasesFromMaps(cvProfile?['roadmapPhases']);
+  if (fromCv.isNotEmpty) return fromCv;
 
   final domainText = _extractDomainText(cvProfile, careerGoal);
 
@@ -731,6 +870,32 @@ List<RoadmapPhase> resolveRoadmapPhases({
   }
 
   return roadmapPhases;
+}
+
+List<RoadmapPhase> _phasesFromMaps(Object? rawPhases) {
+  if (rawPhases is! List || rawPhases.isEmpty) return const [];
+  final parsed = <RoadmapPhase>[];
+  for (var i = 0; i < rawPhases.length; i++) {
+    final item = rawPhases[i];
+    if (item is Map) {
+      final m = Map<String, dynamic>.from(item);
+      final rawMilestones = m['milestones'];
+      final milestones = rawMilestones is List
+          ? [for (final s in rawMilestones) s.toString()]
+          : const <String>[];
+      parsed.add(
+        RoadmapPhase(
+          m['id']?.toString() ?? 'phase_${i + 1}',
+          m['title']?.toString() ?? 'Phase ${i + 1}',
+          m['detail']?.toString() ?? '',
+          phaseTag: m['phaseTag']?.toString() ?? 'PHASE 0${i + 1}',
+          duration: m['duration']?.toString() ?? '2 Weeks',
+          milestones: milestones,
+        ),
+      );
+    }
+  }
+  return parsed;
 }
 
 String _extractDomainText(Map<String, dynamic>? cvProfile, String careerGoal) {

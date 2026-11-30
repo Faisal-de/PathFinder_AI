@@ -3,6 +3,7 @@ import 'package:pathfinder_ai/data/dummy_data.dart';
 import 'package:pathfinder_ai/services/gemini_service.dart';
 import 'package:pathfinder_ai/services/user_data_service.dart';
 import 'package:pathfinder_ai/theme/app_theme.dart';
+import 'package:pathfinder_ai/widgets/advisor_guidance_panel.dart';
 import 'package:pathfinder_ai/widgets/score_gauge.dart';
 
 /// Advanced Interactive Milestone Roadmap with sub-task checklists,
@@ -13,12 +14,18 @@ class RoadmapScreen extends StatefulWidget {
     required this.completedPhaseIds,
     this.careerGoal = starterCareerGoal,
     this.cvProfile,
+    this.generatedRoadmap = const [],
+    this.isRefreshingRoadmap = false,
+    this.onRefreshRoadmap,
     this.onPhasesUpdated,
   });
 
   final List<String> completedPhaseIds;
   final String careerGoal;
   final Map<String, dynamic>? cvProfile;
+  final List<Map<String, dynamic>> generatedRoadmap;
+  final bool isRefreshingRoadmap;
+  final VoidCallback? onRefreshRoadmap;
   final ValueChanged<List<String>>? onPhasesUpdated;
 
   @override
@@ -44,7 +51,8 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
   void didUpdateWidget(covariant RoadmapScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.cvProfile != widget.cvProfile ||
-        oldWidget.careerGoal != widget.careerGoal) {
+        oldWidget.careerGoal != widget.careerGoal ||
+        oldWidget.generatedRoadmap != widget.generatedRoadmap) {
       _aiCoaching.clear();
       _loadingCoach.clear();
       _initPhases();
@@ -55,6 +63,7 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
     _phases = resolveRoadmapPhases(
       cvProfile: widget.cvProfile,
       careerGoal: widget.careerGoal,
+      generatedPhases: widget.generatedRoadmap,
     );
     _done = [
       for (final phase in _phases)
@@ -156,11 +165,6 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
             (_filter == 'Completed' && _done[i]))
           i,
     ];
-    final cvTracks = widget.cvProfile?['recommendedTracks'];
-    final cvField = cvTracks is List && cvTracks.isNotEmpty && cvTracks.first is Map
-        ? cvTracks.first['title']?.toString()
-        : null;
-
     return ListView(
       padding: const EdgeInsets.fromLTRB(18, 16, 18, 108),
       children: [
@@ -208,7 +212,7 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
               ),
               const SizedBox(height: 4),
               Text(
-                cvField != null ? 'CV Track: $cvField' : widget.careerGoal,
+                widget.careerGoal,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
@@ -246,6 +250,22 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
           ),
         ),
         const SizedBox(height: 14),
+
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton.icon(
+            onPressed: widget.isRefreshingRoadmap
+                ? null
+                : widget.onRefreshRoadmap,
+            icon: const Icon(Icons.auto_awesome_rounded, size: 17),
+            label: Text(
+              widget.isRefreshingRoadmap
+                  ? 'Refreshing roadmap...'
+                  : 'Generate / Refresh AI Roadmap',
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
 
         // 2. Phase Filter Pills
         Row(
@@ -662,14 +682,7 @@ class _AdvancedTimelineNode extends StatelessWidget {
                                 ],
                               ),
                               const SizedBox(height: 8),
-                              Text(
-                                aiCoaching!,
-                                style: const TextStyle(
-                                  fontSize: 12.5,
-                                  height: 1.45,
-                                  color: AppColors.text,
-                                ),
-                              ),
+                              AdvisorGuidanceText(text: aiCoaching!),
                             ],
                           ),
                         ),

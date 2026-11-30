@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:pathfinder_ai/data/dummy_data.dart';
 import 'package:pathfinder_ai/theme/app_theme.dart';
+import 'package:pathfinder_ai/widgets/advisor_chat_bar.dart';
+import 'package:pathfinder_ai/widgets/advisor_guidance_panel.dart';
 import 'package:pathfinder_ai/widgets/score_gauge.dart';
 
 import '../services/gemini_service.dart';
@@ -453,6 +455,7 @@ class _ContextualAdvisorSheetState extends State<ContextualAdvisorSheet> {
   bool _isLoading = false;
   String? _selectedPrompt;
   String _advisorResponse = '';
+  String? _resumeContext;
 
   @override
   void initState() {
@@ -476,6 +479,7 @@ class _ContextualAdvisorSheetState extends State<ContextualAdvisorSheet> {
         futureProofIndex: widget.futureProofIndex,
         userMessage: prompt,
         cvProfile: widget.cvProfile,
+        resumeSummary: _resumeContext,
       );
 
       if (!mounted) return;
@@ -605,81 +609,28 @@ class _ContextualAdvisorSheetState extends State<ContextualAdvisorSheet> {
               );
             }),
             const SizedBox(height: 8),
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: AppColors.surfaceMuted,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: AppColors.border),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Row(
-                    children: [
-                      Icon(
-                        Icons.lightbulb_outline_rounded,
-                        size: 16,
-                        color: AppColors.primary,
-                      ),
-                      SizedBox(width: 6),
-                      Text(
-                        'Advisor Guidance',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.primary,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  if (_isLoading)
-                    const Center(
-                      child: Padding(
-                        padding: EdgeInsets.all(16),
-                        child: CircularProgressIndicator(),
-                      ),
-                    )
-                  else
-                    Text(
-                      _advisorResponse,
-                      style: const TextStyle(height: 1.45, fontSize: 13),
-                    ),
-                ],
-              ),
+            AdvisorGuidancePanel(
+              response: _advisorResponse,
+              isLoading: _isLoading,
+              onClear: () => setState(() => _advisorResponse = ''),
             ),
             const SizedBox(height: 14),
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _questionController,
-                    decoration: const InputDecoration(
-                      hintText: 'Ask a follow-up about this career track...',
-                    ),
-                    onSubmitted: (val) {
-                      _queryAdvisor(val);
-                      _questionController.clear();
-                    },
-                  ),
-                ),
-                const SizedBox(width: 10),
-                SizedBox(
-                  height: 52,
-                  child: ElevatedButton(
-                    onPressed: () {
-                      final text = _questionController.text;
-                      _questionController.clear();
-                      _queryAdvisor(text);
-                    },
-                    style: ElevatedButton.styleFrom(
-                      minimumSize: const Size(54, 52),
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                    ),
-                    child: const Icon(Icons.send_rounded),
-                  ),
-                ),
-              ],
+            AdvisorChatBar(
+              controller: _questionController,
+              enabled: !_isLoading,
+              onSend: (text) {
+                _questionController.clear();
+                _queryAdvisor(text);
+              },
+              onChecked: (inspection) {
+                setState(() {
+                  _advisorResponse = resumeGuidanceText(inspection);
+                  _resumeContext = inspection.isResume
+                      ? inspection.contextBlock
+                      : null;
+                });
+              },
+              onCleared: () => setState(() => _resumeContext = null),
             ),
           ],
         ),

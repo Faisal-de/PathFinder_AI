@@ -2,13 +2,24 @@ import 'package:flutter/material.dart';
 import 'package:pathfinder_ai/data/dummy_data.dart';
 import 'package:pathfinder_ai/services/gemini_service.dart';
 import 'package:pathfinder_ai/theme/app_theme.dart';
+import 'package:pathfinder_ai/widgets/advisor_chat_bar.dart';
+import 'package:pathfinder_ai/widgets/advisor_guidance_panel.dart';
 import 'package:pathfinder_ai/widgets/score_gauge.dart';
 
 /// Interactive Career Track Explorer & Live Contextual Gemini Advisor.
 class ExplorerScreen extends StatefulWidget {
-  const ExplorerScreen({super.key, this.cvProfile});
+  const ExplorerScreen({
+    super.key,
+    this.cvProfile,
+    this.savingGoalTitle,
+    this.onSetTargetGoal,
+    this.onUseSuggestedGoal,
+  });
 
   final Map<String, dynamic>? cvProfile;
+  final String? savingGoalTitle;
+  final Future<void> Function(String roleTitle)? onSetTargetGoal;
+  final Future<void> Function(String goal)? onUseSuggestedGoal;
 
   @override
   State<ExplorerScreen> createState() => _ExplorerScreenState();
@@ -54,6 +65,7 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
       builder: (_) => _ContextualAdvisorSheet(
         track: track,
         cvProfile: widget.cvProfile,
+        onUseSuggestedGoal: widget.onUseSuggestedGoal,
       ),
     );
   }
@@ -134,7 +146,11 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
         for (final track in tracks) ...[
           _CareerTrackDossier(
             track: track,
+            savingGoalTitle: widget.savingGoalTitle,
             onAskAdvisor: () => _openContextualAdvisor(track),
+            onSetTargetGoal: widget.onSetTargetGoal == null
+                ? null
+                : () => widget.onSetTargetGoal!(track.title),
           ),
           const SizedBox(height: 14),
         ],
@@ -147,10 +163,14 @@ class _CareerTrackDossier extends StatelessWidget {
   const _CareerTrackDossier({
     required this.track,
     required this.onAskAdvisor,
+    this.savingGoalTitle,
+    this.onSetTargetGoal,
   });
 
   final CareerTrack track;
   final VoidCallback onAskAdvisor;
+  final String? savingGoalTitle;
+  final VoidCallback? onSetTargetGoal;
 
   @override
   Widget build(BuildContext context) {
@@ -295,6 +315,28 @@ class _CareerTrackDossier extends StatelessWidget {
               label: const Text('Open Contextual AI Advisor'),
             ),
           ),
+          const SizedBox(height: 8),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: savingGoalTitle != null ? null : onSetTargetGoal,
+              icon: savingGoalTitle == track.title
+                  ? const SizedBox(
+                      width: 17,
+                      height: 17,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.2,
+                        color: AppColors.primary,
+                      ),
+                    )
+                  : const Icon(Icons.flag_rounded, size: 17),
+              label: Text(
+                savingGoalTitle == track.title
+                    ? 'Saving goal...'
+                    : 'Set Target Goal',
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -302,10 +344,15 @@ class _CareerTrackDossier extends StatelessWidget {
 }
 
 class _ContextualAdvisorSheet extends StatefulWidget {
-  const _ContextualAdvisorSheet({required this.track, this.cvProfile});
+  const _ContextualAdvisorSheet({
+    required this.track,
+    this.cvProfile,
+    this.onUseSuggestedGoal,
+  });
 
   final CareerTrack track;
   final Map<String, dynamic>? cvProfile;
+  final Future<void> Function(String goal)? onUseSuggestedGoal;
 
   @override
   State<_ContextualAdvisorSheet> createState() =>
@@ -316,6 +363,8 @@ class _ContextualAdvisorSheetState extends State<_ContextualAdvisorSheet> {
   final _controller = TextEditingController();
   late String _selectedQuestion;
   String _advisorResponse = '';
+  String? _resumeContext;
+  String? _suggestedGoal;
   bool _isLoading = false;
 
   @override
@@ -346,6 +395,7 @@ class _ContextualAdvisorSheetState extends State<_ContextualAdvisorSheet> {
         futureProofIndex: widget.track.futureProofScore,
         userMessage: trimmed,
         cvProfile: widget.cvProfile,
+        resumeSummary: _resumeContext,
       );
       if (!mounted) return;
       setState(() {
@@ -474,78 +524,44 @@ class _ContextualAdvisorSheetState extends State<_ContextualAdvisorSheet> {
                 ),
               ),
             const SizedBox(height: 8),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: AppColors.surfaceMuted,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: AppColors.border),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Row(
-                    children: [
-                      Icon(
-                        Icons.tips_and_updates_rounded,
-                        size: 16,
-                        color: AppColors.primary,
-                      ),
-                      SizedBox(width: 6),
-                      Text(
-                        'Advisor Guidance',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.primary,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  if (_isLoading)
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 12),
-                      child: Center(child: CircularProgressIndicator()),
-                    )
-                  else
-                    Text(
-                      _advisorResponse,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        height: 1.45,
-                        color: AppColors.text,
-                      ),
-                    ),
-                ],
-              ),
+            AdvisorGuidancePanel(
+              response: _advisorResponse,
+              isLoading: _isLoading,
+              onClear: () => setState(() => _advisorResponse = ''),
             ),
+            if (widget.onUseSuggestedGoal != null &&
+                _suggestedGoal != null &&
+                _suggestedGoal!.isNotEmpty)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  onPressed: () =>
+                      widget.onUseSuggestedGoal!(_suggestedGoal!),
+                  child: const Text('Use suggested goal'),
+                ),
+              ),
             const SizedBox(height: 14),
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _controller,
-                    decoration: const InputDecoration(
-                      hintText: 'Ask a follow-up about this career track...',
-                    ),
-                    onSubmitted: _askQuestion,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                SizedBox(
-                  height: 52,
-                  child: ElevatedButton(
-                    onPressed: () => _askQuestion(_controller.text),
-                    style: ElevatedButton.styleFrom(
-                      minimumSize: const Size(54, 52),
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                    ),
-                    child: const Icon(Icons.send_rounded),
-                  ),
-                ),
-              ],
+            AdvisorChatBar(
+              controller: _controller,
+              enabled: !_isLoading,
+              onSend: _askQuestion,
+              onChecked: (inspection) {
+                setState(() {
+                  _advisorResponse = resumeGuidanceText(inspection);
+                  _resumeContext = inspection.isResume
+                      ? inspection.contextBlock
+                      : null;
+                  _suggestedGoal = inspection.isResume
+                      ? inspection.suggestedGoal
+                      : null;
+                });
+              },
+              onCleared: () {
+                setState(() {
+                  _resumeContext = null;
+                  _suggestedGoal = null;
+                });
+              },
             ),
           ],
         ),

@@ -1,61 +1,60 @@
 import 'package:flutter/material.dart';
 
-/// Obsidian Command dark career-intelligence color system.
-/// Preserves all original token names for drop-in compatibility across screens.
+/// Warm cream and brown palette. Token names stay the same for every screen.
 class AppColors {
-  static const background = Color(0xFF090D16);
-  static const surfaceMuted = Color(0xFF141C2B);
-  static const card = Color(0xFF101725);
-  static const border = Color(0xFF232E45);
+  static const background = Color(0xFFFAF6F0);
+  static const surfaceMuted = Color(0xFFEFE6D8);
+  static const card = Color(0xFFFFFFFF);
+  static const border = Color(0xFFD8C7B2);
 
-  static const text = Color(0xFFF8FAFC);
-  static const textSecondary = Color(0xFF94A3B8);
-  static const accent = Color(0xFF64748B);
+  static const text = Color(0xFF24170F);
+  static const textSecondary = Color(0xFF6B5647);
+  static const accent = Color(0xFFA67B5B);
 
-  static const primary = Color(0xFF10F5A0);
-  static const primaryDark = Color(0xFF042F1E);
-  static const primaryLight = Color(0xFF102A25);
+  static const primary = Color(0xFF4A2E1B);
+  static const primaryDark = Color(0xFFFFF9F3);
+  static const primaryLight = Color(0xFFEADFD0);
 
-  static const secondary = Color(0xFF38BDF8);
-  static const secondaryLight = Color(0xFF0F2537);
+  static const secondary = Color(0xFF8C5A32);
+  static const secondaryLight = Color(0xFFEFE6D8);
 
-  static const emerald = Color(0xFF10F5A0);
-  static const emeraldLight = Color(0xFF102A25);
+  static const emerald = Color(0xFF5C3A21);
+  static const emeraldLight = Color(0xFFEADFD0);
 
-  static const amber = Color(0xFFFFB020);
-  static const amberLight = Color(0xFF2B2110);
+  static const amber = Color(0xFF8C5A32);
+  static const amberLight = Color(0xFFEADFD0);
 
-  static const error = Color(0xFFFB7185);
-  static const errorLight = Color(0xFF2E141C);
+  static const error = Color(0xFF8C3A32);
+  static const errorLight = Color(0xFFF8EBE6);
 
   static const LinearGradient heroGradient = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Color(0xFF132238), Color(0xFF0E1726), Color(0xFF0B2922)],
+    colors: [Color(0xFFFFFFFF), Color(0xFFFAF6F0), Color(0xFFEFE6D8)],
   );
 
   static const LinearGradient cyanAccentGradient = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Color(0xFF10F5A0), Color(0xFF38BDF8)],
+    colors: [Color(0xFF4A2E1B), Color(0xFF8C5A32)],
   );
 }
 
-/// Application-wide Material 3 Obsidian Command theme.
+/// Application-wide Material 3 cream and brown theme.
 ThemeData buildAppTheme() {
   final base = ThemeData(
     useMaterial3: true,
-    brightness: Brightness.dark,
+    brightness: Brightness.light,
     scaffoldBackgroundColor: AppColors.background,
-    colorScheme: const ColorScheme.dark(
+    colorScheme: const ColorScheme.light(
       primary: AppColors.primary,
       onPrimary: AppColors.primaryDark,
       secondary: AppColors.secondary,
-      onSecondary: Color(0xFF062033),
+      onSecondary: AppColors.primaryDark,
       surface: AppColors.card,
       onSurface: AppColors.text,
       error: AppColors.error,
-      onError: Colors.white,
+      onError: AppColors.primaryDark,
     ),
   );
 

@@ -29,7 +29,10 @@ class _MainShellState extends State<MainShell> {
   String? _activeResumeName;
   Map<String, dynamic>? _cvProfile;
   String? _marketSummary;
+  List<Map<String, dynamic>> _generatedRoadmap = const [];
   bool _syncingMarket = false;
+  bool _generatingRoadmap = false;
+  String? _savingTargetTitle;
 
   static const _navItems = [
     (label: 'Dashboard', icon: Icons.grid_view_rounded),
@@ -65,6 +68,7 @@ class _MainShellState extends State<MainShell> {
       _activeResumeName = user.activeResumeName;
       _cvProfile = user.cvProfile;
       _marketSummary = user.marketSummary;
+      _generatedRoadmap = user.generatedRoadmap;
       _loading = false;
     });
   }
@@ -112,12 +116,92 @@ class _MainShellState extends State<MainShell> {
   }
 
   Future<String?> _saveGoal(String goal) async {
-    final error = await UserDataService.saveCareerGoal(goal);
+    final trimmed = goal.trim();
+    final error = await UserDataService.saveTargetGoal(trimmed);
     if (error == null && mounted) {
-      setState(() => _goal = goal);
+      setState(() => _goal = trimmed);
       _syncMarketMetrics();
     }
     return error;
+  }
+
+  /// Saves a suggested resume goal without opening Roadmap.
+  Future<void> _useSuggestedGoal(String goal) async {
+    final trimmed = goal.trim();
+    if (trimmed.isEmpty) return;
+    final error = await UserDataService.saveTargetGoal(trimmed);
+    if (!mounted) return;
+    if (error != null) {
+      _showSnack(error);
+      return;
+    }
+    setState(() => _goal = trimmed);
+    _showSnack('Target goal saved.');
+  }
+
+  Future<void> _saveQuizGoal(String goal) async {
+    final trimmed = goal.trim();
+    if (trimmed.isEmpty) return;
+    final error = await UserDataService.saveTargetGoal(trimmed);
+    if (error == null && mounted) {
+      setState(() => _goal = trimmed);
+    }
+  }
+
+  Future<void> _setTargetFromExplorer(String roleTitle) async {
+    if (_savingTargetTitle != null || _generatingRoadmap) return;
+    final trimmed = roleTitle.trim();
+    if (trimmed.isEmpty) return;
+    setState(() => _savingTargetTitle = trimmed);
+    final error = await UserDataService.saveTargetGoal(trimmed);
+    if (!mounted) return;
+    if (error != null) {
+      setState(() => _savingTargetTitle = null);
+      _showSnack(error);
+      return;
+    }
+    setState(() => _goal = trimmed);
+    _syncMarketMetrics();
+    final generated = await _refreshRoadmap();
+    if (!mounted) return;
+    setState(() {
+      _savingTargetTitle = null;
+      if (generated) _index = 3;
+    });
+  }
+
+  Future<bool> _refreshRoadmap() async {
+    if (_generatingRoadmap) return false;
+    setState(() => _generatingRoadmap = true);
+    try {
+      final phases = await GeminiService.generateRoadmapPhases(
+        targetGoal: _goal,
+        cvProfile: _cvProfile,
+      );
+      final saveError = await UserDataService.saveGeneratedRoadmap(phases);
+      if (!mounted) return false;
+      setState(() {
+        _generatedRoadmap = phases;
+        _generatingRoadmap = false;
+      });
+      if (saveError != null) {
+        _showSnack(saveError);
+      }
+      return true;
+    } catch (_) {
+      if (!mounted) return false;
+      setState(() => _generatingRoadmap = false);
+      _showSnack(
+        'Could not refresh the AI roadmap. Your current phases are unchanged.',
+      );
+      return false;
+    }
+  }
+
+  void _showSnack(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
+    );
   }
 
   int _extractInt(Object? value, int fallback) {
@@ -184,15 +268,24 @@ class _MainShellState extends State<MainShell> {
         ),
         AssessmentScreen(
           onScoresSaved: _reloadScores,
+          onTargetGoal: _saveQuizGoal,
           careerGoal: _goal,
           completedPhasesCount: _completedPhaseIds.length,
           cvProfile: _cvProfile,
         ),
-        ExplorerScreen(cvProfile: _cvProfile),
+        ExplorerScreen(
+          cvProfile: _cvProfile,
+          savingGoalTitle: _savingTargetTitle,
+          onSetTargetGoal: _setTargetFromExplorer,
+          onUseSuggestedGoal: _useSuggestedGoal,
+        ),
         RoadmapScreen(
           completedPhaseIds: _completedPhaseIds,
           careerGoal: _goal,
           cvProfile: _cvProfile,
+          generatedRoadmap: _generatedRoadmap,
+          isRefreshingRoadmap: _generatingRoadmap,
+          onRefreshRoadmap: _refreshRoadmap,
           onPhasesUpdated: (ids) => setState(() => _completedPhaseIds = ids),
         ),
         ProfileScreen(

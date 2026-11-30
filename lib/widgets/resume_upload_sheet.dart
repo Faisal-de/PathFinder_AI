@@ -62,9 +62,15 @@ class _ResumeUploadSheetState extends State<ResumeUploadSheet> {
       withData: true, // Required so file bytes work on both Mobile and Web
     );
 
-    if (result == null || result.files.single.bytes == null) return;
+    if (result == null) return;
 
     final file = result.files.single;
+    if (file.bytes == null || file.bytes!.isEmpty) {
+      setState(() {
+        _errorMessage = 'This file is empty or unreadable.';
+      });
+      return;
+    }
     final mimeType = (file.extension?.toLowerCase() == 'pdf')
         ? 'application/pdf'
         : 'text/plain';
@@ -82,10 +88,29 @@ class _ResumeUploadSheetState extends State<ResumeUploadSheet> {
       );
 
       if (!mounted) return;
+      if (analysis['isResume'] != true) {
+        setState(() {
+          _isAnalyzing = false;
+          _errorMessage =
+              'This file is not a valid CV/resume. Upload a resume with education, skills, experience, or projects.';
+        });
+        return;
+      }
+
+      final saved = Map<String, dynamic>.from(analysis)
+        ..remove('isResume')
+        ..remove('rejectionReason');
+      final goal = saved.remove('suggestedGoal')?.toString().trim() ?? '';
+      final message = goal.isEmpty
+          ? 'Resume accepted.'
+          : 'Resume accepted. Suggested goal: $goal';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
+      );
       widget.onFileSelected?.call(file.name);
-      widget.onAnalysisComplete?.call(analysis);
-      widget.onCvAnalyzed?.call(file.name, analysis);
-      Navigator.of(context).pop(analysis);
+      widget.onAnalysisComplete?.call(saved);
+      widget.onCvAnalyzed?.call(file.name, saved);
+      Navigator.of(context).pop(saved);
     } catch (e) {
       if (!mounted) return;
       setState(() {

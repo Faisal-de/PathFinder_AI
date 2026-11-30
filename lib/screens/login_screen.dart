@@ -298,7 +298,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                       Text(
                                         _isSignUp
                                             ? 'Initialize Profile'
-                                            : 'Launch Command',
+                                            : 'Login',
                                       ),
                                       const SizedBox(width: 8),
                                       const Icon(

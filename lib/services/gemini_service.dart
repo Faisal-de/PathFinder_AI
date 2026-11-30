@@ -3,6 +3,28 @@ import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
+/// Result of checking whether a document is a resume.
+class ResumeInspection {
+  const ResumeInspection({
+    required this.isResume,
+    required this.reason,
+    required this.summary,
+    required this.skills,
+    required this.suggestedGoal,
+  });
+
+  final bool isResume;
+  final String reason;
+  final String summary;
+  final List<String> skills;
+  final String suggestedGoal;
+
+  String get contextBlock {
+    final skillLine = skills.isEmpty ? 'none listed' : skills.join(', ');
+    return 'Summary: $summary\nSkills: $skillLine\nSuggested goal: $suggestedGoal';
+  }
+}
+
 class GeminiService {
   /// Passed at build/run time via `--dart-define=GEMINI_API_KEY=...`
   /// (never hardcoded in source control).
@@ -78,6 +100,102 @@ class GeminiService {
     throw Exception('All Gemini models failed: $lastError');
   }
 
+  /// Checks whether text or a file is a real resume. Empty content does not call the network.
+  static Future<ResumeInspection> inspectResume({
+    String? text,
+    Uint8List? fileBytes,
+    String mimeType = 'text/plain',
+    String fileName = 'resume',
+  }) async {
+    final trimmed = text?.trim() ?? '';
+    final bytes = fileBytes;
+    if (trimmed.isEmpty && (bytes == null || bytes.isEmpty)) {
+      return const ResumeInspection(
+        isResume: false,
+        reason:
+            'This file is empty. Upload or paste a resume with education, skills, experience, or projects.',
+        summary: '',
+        skills: [],
+        suggestedGoal: '',
+      );
+    }
+
+    final prompt = '''
+Decide whether this document is a real CV or resume.
+A resume includes education, skills, work or project experience, or a professional summary.
+Random notes, fact lists, and unrelated text are not resumes.
+Return ONLY JSON:
+{
+  "isResume": false,
+  "reason": "short reason",
+  "summary": "one or two sentences, or empty when it is not a resume",
+  "skills": ["Skill"],
+  "suggestedGoal": "one career goal title, or empty when it is not a resume"
+}
+File name: $fileName
+''';
+
+    final parts = <Map<String, dynamic>>[
+      {'text': trimmed.isEmpty ? prompt : '$prompt\n\nDocument text:\n$trimmed'},
+    ];
+    if (bytes != null && bytes.isNotEmpty && trimmed.isEmpty) {
+      parts.add({
+        'inline_data': {
+          'mime_type': mimeType,
+          'data': base64Encode(bytes),
+        },
+      });
+    }
+
+    final response = await _postWithRetry({
+      'contents': [
+        {'parts': parts},
+      ],
+      'generationConfig': {
+        'responseMimeType': 'application/json',
+        'temperature': 0.1,
+      },
+    });
+
+    if (response.statusCode != 200) {
+      throw Exception('Resume check failed (${response.statusCode})');
+    }
+
+    final decoded = jsonDecode(response.body);
+    if (decoded is! Map) throw Exception('Unexpected resume check');
+    final candidates = decoded['candidates'];
+    if (candidates is! List || candidates.isEmpty || candidates.first is! Map) {
+      throw Exception('No resume check');
+    }
+    final content = (candidates.first as Map)['content'];
+    if (content is! Map) throw Exception('Resume check was empty');
+    final responseParts = content['parts'];
+    if (responseParts is! List ||
+        responseParts.isEmpty ||
+        responseParts.first is! Map) {
+      throw Exception('Resume check was empty');
+    }
+    final rawText =
+        (responseParts.first as Map)['text']?.toString().trim() ?? '';
+    final cleaned = rawText
+        .replaceFirst(RegExp(r'^```(?:json)?\s*'), '')
+        .replaceFirst(RegExp(r'\s*```$'), '');
+    final parsed = jsonDecode(cleaned);
+    if (parsed is! Map || parsed['isResume'] is! bool) {
+      throw Exception('Resume check was incomplete');
+    }
+    final rawSkills = parsed['skills'];
+    return ResumeInspection(
+      isResume: parsed['isResume'] as bool,
+      reason: parsed['reason']?.toString() ?? '',
+      summary: parsed['summary']?.toString() ?? '',
+      skills: rawSkills is List
+          ? [for (final skill in rawSkills.take(6)) skill.toString()]
+          : const [],
+      suggestedGoal: parsed['suggestedGoal']?.toString().trim() ?? '',
+    );
+  }
+
   /// Analyzes a student's uploaded CV (PDF or TXT) in real time and returns structured JSON.
   static Future<Map<String, dynamic>> analyzeResume({
     required Uint8List fileBytes,
@@ -90,6 +208,9 @@ class GeminiService {
 You are an expert technical career counselor and ATS resume analyzer.
 Analyze the attached student CV/resume thoroughly and return ONLY a valid JSON object with this exact structure:
 {
+  "isResume": true,
+  "rejectionReason": "",
+  "suggestedGoal": "One career goal that fits this CV",
   "studentName": "string",
   "educationSummary": "string (degree, university, current semester/year if present)",
   "careerFitScore": 85,
@@ -120,6 +241,7 @@ Analyze the attached student CV/resume thoroughly and return ONLY a valid JSON o
   ]
 }
 (Include 4 progressive roadmapPhases tailored strictly to the student's CV domain and skill gaps.)
+If the file is not a CV or resume (it has no education, skills, experience, projects, or professional summary, such as random notes), set isResume to false, explain why in rejectionReason, and leave the other fields empty.
 ''';
 
     final response = await _postWithRetry({
@@ -156,24 +278,121 @@ Analyze the attached student CV/resume thoroughly and return ONLY a valid JSON o
     return jsonDecode(cleaned) as Map<String, dynamic>;
   }
 
+  /// Asks for exactly four phases. Throws on a missing key, network error, or bad JSON.
+  static Future<List<Map<String, dynamic>>> generateRoadmapPhases({
+    required String targetGoal,
+    Map<String, dynamic>? cvProfile,
+  }) async {
+    final cvContext = cvProfile != null
+        ? 'CV context: ${jsonEncode(cvProfile)}'
+        : 'CV context: none.';
+    final prompt =
+        '''
+Return ONLY valid JSON with this exact structure:
+{
+  "roadmapPhases": [
+    {
+      "id": "phase_1",
+      "phaseTag": "PHASE 01",
+      "duration": "Weeks 1-2",
+      "title": "Short phase title",
+      "detail": "One sentence about what to do.",
+      "milestones": ["Milestone 1", "Milestone 2", "Milestone 3"]
+    }
+  ]
+}
+Create exactly 4 progressive phases for this target career goal: $targetGoal.
+Use ids phase_1, phase_2, phase_3, and phase_4 in that order.
+$cvContext
+''';
+
+    final response = await _postWithRetry({
+      'contents': [
+        {
+          'parts': [
+            {'text': prompt},
+          ],
+        },
+      ],
+      'generationConfig': {'temperature': 0.4},
+    });
+
+    if (response.statusCode != 200) {
+      throw Exception('Roadmap request failed (${response.statusCode})');
+    }
+
+    final decoded = jsonDecode(response.body);
+    if (decoded is! Map) throw Exception('Unexpected roadmap response');
+    final candidates = decoded['candidates'];
+    if (candidates is! List || candidates.isEmpty || candidates.first is! Map) {
+      throw Exception('No roadmap response');
+    }
+    final content = (candidates.first as Map)['content'];
+    if (content is! Map) throw Exception('Roadmap response was empty');
+    final parts = content['parts'];
+    if (parts is! List || parts.isEmpty || parts.first is! Map) {
+      throw Exception('Roadmap response was empty');
+    }
+    final rawText = (parts.first as Map)['text']?.toString().trim() ?? '';
+    final cleaned = rawText
+        .replaceFirst(RegExp(r'^```(?:json)?\s*'), '')
+        .replaceFirst(RegExp(r'\s*```$'), '');
+    final parsed = jsonDecode(cleaned);
+    if (parsed is! Map) throw Exception('Roadmap JSON was not an object');
+    final raw = parsed['roadmapPhases'];
+    if (raw is! List) throw Exception('Roadmap phases missing');
+
+    final phases = <Map<String, dynamic>>[];
+    for (final item in raw) {
+      if (phases.length == 4) break;
+      if (item is! Map) continue;
+      final map = Map<String, dynamic>.from(item);
+      final n = phases.length + 1;
+      final milestones = map['milestones'];
+      phases.add({
+        'id': 'phase_$n',
+        'phaseTag': map['phaseTag']?.toString() ?? 'PHASE 0$n',
+        'duration': map['duration']?.toString() ?? '2 Weeks',
+        'title': map['title']?.toString() ?? 'Phase $n',
+        'detail': map['detail']?.toString() ?? '',
+        'milestones': milestones is List
+            ? [for (final step in milestones) step.toString()]
+            : <String>[
+                'Practice the core skill',
+                'Finish a small project',
+                'Review what you learned',
+              ],
+      });
+    }
+    if (phases.length != 4) {
+      throw Exception('Expected 4 roadmap phases');
+    }
+    return phases;
+  }
+
   /// Powers the Contextual AI Career Advisor modal with live responses.
   static Future<String> askCareerAdvisor({
     required String careerTrack,
     required int futureProofIndex,
     required String userMessage,
     Map<String, dynamic>? cvProfile,
+    String? resumeSummary,
   }) async {
     final profileContext = cvProfile != null
         ? 'Student CV Context: ${jsonEncode(cvProfile)}'
         : 'Student CV Context: Not uploaded yet.';
+    final attached = resumeSummary != null && resumeSummary.trim().isNotEmpty
+        ? 'Attached resume summary:\n${resumeSummary.trim()}'
+        : '';
 
     final systemPrompt =
         '''
 You are the PathFinder Contextual AI Career Advisor.
 Active Career Track: $careerTrack (Future-Proof Index: $futureProofIndex%).
 $profileContext
+$attached
 
-Provide concise, practical, bullet-pointed guidance tailored specifically to this career track and the student's profile. Keep responses under 180 words and use clear bullet points.
+Reply in a medium length that is easy to scan. Use either 3 or 4 short bullet points, or 3 concise monthly/phase blocks. Each bullet or block is one or two sentences. You may use **bold** only for a short title at the start of a bullet. Do not write long paragraphs or nested lists.
 ''';
 
     final response = await _postWithRetry({

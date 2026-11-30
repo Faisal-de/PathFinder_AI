@@ -11,12 +11,14 @@ class AssessmentScreen extends StatefulWidget {
   const AssessmentScreen({
     super.key,
     required this.onScoresSaved,
+    this.onTargetGoal,
     this.careerGoal = starterCareerGoal,
     this.completedPhasesCount = 0,
     this.cvProfile,
   });
 
   final Future<void> Function() onScoresSaved;
+  final Future<void> Function(String goal)? onTargetGoal;
   final String careerGoal;
   final int completedPhasesCount;
   final Map<String, dynamic>? cvProfile;
@@ -28,10 +30,17 @@ class AssessmentScreen extends StatefulWidget {
 class _AssessmentScreenState extends State<AssessmentScreen> {
   int _step = 0;
   bool _saving = false;
+  final _customInterest = TextEditingController();
   late final List<int?> _answers = List<int?>.filled(
     assessmentQuestions.length,
     null,
   );
+
+  @override
+  void dispose() {
+    _customInterest.dispose();
+    super.dispose();
+  }
 
   int _asInt(Object? value, int fallback) {
     if (value is int) return value.clamp(35, 99);
@@ -39,14 +48,42 @@ class _AssessmentScreenState extends State<AssessmentScreen> {
     return fallback;
   }
 
+  /// Shared goal taken from the first answer after scores save successfully.
+  String _quizTargetGoal() {
+    final first = _answers.isNotEmpty ? _answers[0] : null;
+    if (first == otherInterestIndex) {
+      return 'Other: ${_customInterest.text.trim()}';
+    }
+    if (first == notSureInterestIndex) {
+      return 'Not Sure Yet / Match Me Automatically';
+    }
+    final options = assessmentQuestions[0].options;
+    if (first != null && first >= 0 && first < options.length) {
+      return options[first];
+    }
+    return widget.careerGoal;
+  }
+
+  /// Option label sent to the existing AI summary. Other includes the typed text.
+  String _chosenLabel(AssessmentQuestion question, int index) {
+    final selected = _answers[index]!;
+    if (index == 0 && selected == otherInterestIndex) {
+      return 'Other: ${_customInterest.text.trim()}';
+    }
+    return question.options[selected];
+  }
+
   Future<void> _openResults() async {
     setState(() => _saving = true);
-    final questions = buildAdaptiveQuestions(_answers);
+    final questions = buildAdaptiveQuestions(
+      _answers,
+      customInterest: _customInterest.text,
+    );
 
     final summary = <String>[
       for (var i = 0; i < questions.length; i++)
         if (_answers[i] != null)
-          '${questions[i].category}: ${questions[i].prompt} -> ${questions[i].options[_answers[i]!]}',
+          '${questions[i].category}: ${questions[i].prompt} -> ${_chosenLabel(questions[i], i)}',
     ];
 
     final metrics = await GeminiService.evaluateMarketMetrics(
@@ -79,6 +116,8 @@ class _AssessmentScreenState extends State<AssessmentScreen> {
       return;
     }
 
+    await widget.onTargetGoal?.call(_quizTargetGoal());
+    if (!mounted) return;
     await widget.onScoresSaved();
     if (!mounted) return;
     setState(() => _saving = false);
@@ -106,11 +145,19 @@ class _AssessmentScreenState extends State<AssessmentScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final questions = buildAdaptiveQuestions(_answers);
+    final questions = buildAdaptiveQuestions(
+      _answers,
+      customInterest: _customInterest.text,
+    );
     final question = questions[_step];
     final lastStep = _step == questions.length - 1;
     final selectedIndex = _answers[_step];
-    const letters = ['A', 'B', 'C', 'D', 'E'];
+    const letters = 'ABCDEFG';
+    final otherNeedsText =
+        _step == 0 &&
+        selectedIndex == otherInterestIndex &&
+        _customInterest.text.trim().isEmpty;
+    final canAdvance = selectedIndex != null && !_saving && !otherNeedsText;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(18, 16, 18, 108),
@@ -283,6 +330,18 @@ class _AssessmentScreenState extends State<AssessmentScreen> {
           ),
           const SizedBox(height: 10),
         ],
+        if (_step == 0 && selectedIndex == otherInterestIndex) ...[
+          TextField(
+            controller: _customInterest,
+            textInputAction: TextInputAction.done,
+            onChanged: (_) => setState(() {}),
+            decoration: const InputDecoration(
+              labelText: 'Your career interest',
+              hintText: 'Example: Game design, robotics, or product management',
+            ),
+          ),
+          const SizedBox(height: 14),
+        ],
         const SizedBox(height: 14),
 
         // 4. Navigation Controls
@@ -302,15 +361,15 @@ class _AssessmentScreenState extends State<AssessmentScreen> {
             Expanded(
               flex: 2,
               child: ElevatedButton(
-                onPressed: (selectedIndex == null || _saving)
-                    ? null
-                    : () {
+                onPressed: canAdvance
+                    ? () {
                         if (lastStep) {
                           _openResults();
                         } else {
                           setState(() => _step++);
                         }
-                      },
+                      }
+                    : null,
                 child: _saving
                     ? const SizedBox(
                         height: 20,

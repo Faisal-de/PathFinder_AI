@@ -70,6 +70,30 @@ class HomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final goalText = goal.trim().isEmpty ? starterCareerGoal : goal;
+    final hasScannedCv =
+        (activeResumeName != null && activeResumeName!.trim().isNotEmpty) ||
+        cvProfile != null;
+    final next = careerFit == null && !hasScannedCv
+        ? (
+            title: 'Take the Skill Quiz',
+            subtitle:
+                'Answer a few questions so PathFinder can suggest a direction.',
+            tab: 1,
+            icon: Icons.quiz_rounded,
+          )
+        : goalText == starterCareerGoal
+        ? (
+            title: 'Choose a target role',
+            subtitle: 'Open Explorer and set the role you want to pursue.',
+            tab: 2,
+            icon: Icons.travel_explore_rounded,
+          )
+        : (
+            title: 'Continue your roadmap',
+            subtitle: 'Work through the phases for $goalText.',
+            tab: 3,
+            icon: Icons.alt_route_rounded,
+          );
     final totalPhases = roadmapPhases.length;
     final roadmapRatio = totalPhases == 0
         ? 0.0
@@ -497,9 +521,8 @@ class HomeScreen extends StatelessWidget {
         ),
         const SizedBox(height: 20),
 
-        // 5. 2x2 Quick Command Grid
         const Text(
-          'QUICK LAUNCH',
+          'NEXT RECOMMENDED ACTION',
           style: TextStyle(
             fontSize: 11,
             fontWeight: FontWeight.w800,
@@ -508,52 +531,12 @@ class HomeScreen extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 10),
-        Row(
-          children: [
-            Expanded(
-              child: _BentoModuleTile(
-                icon: Icons.quiz_rounded,
-                title: 'Skill Quiz',
-                subtitle: 'Find your best path',
-                accent: AppColors.primary,
-                onTap: () => onOpenTab(1),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _BentoModuleTile(
-                icon: Icons.travel_explore_rounded,
-                title: 'Explorer',
-                subtitle: 'AI tracks & chat',
-                accent: AppColors.secondary,
-                onTap: () => onOpenTab(2),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(
-              child: _BentoModuleTile(
-                icon: Icons.alt_route_rounded,
-                title: 'Roadmap',
-                subtitle: 'Phase milestones',
-                accent: AppColors.amber,
-                onTap: () => onOpenTab(3),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _BentoModuleTile(
-                icon: Icons.badge_rounded,
-                title: 'Profile',
-                subtitle: 'Goal & CV vault',
-                accent: const Color(0xFFA78BFA),
-                onTap: () => onOpenTab(4),
-              ),
-            ),
-          ],
+        _BentoModuleTile(
+          icon: next.icon,
+          title: next.title,
+          subtitle: next.subtitle,
+          accent: AppColors.primary,
+          onTap: () => onOpenTab(next.tab),
         ),
       ],
     );
@@ -620,6 +603,8 @@ class _BentoModuleTile extends StatelessWidget {
             const SizedBox(height: 2),
             Text(
               subtitle,
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
               style: const TextStyle(
                 fontSize: 11.5,
                 color: AppColors.textSecondary,

@@ -16,6 +16,7 @@ class UserRecord {
     this.activeResumeName,
     this.cvProfile,
     this.marketSummary,
+    this.generatedRoadmap = const [],
   });
 
   final String careerGoal;
@@ -26,6 +27,9 @@ class UserRecord {
   final String? activeResumeName;
   final Map<String, dynamic>? cvProfile;
   final String? marketSummary;
+
+  /// AI-generated phase maps. Empty when the user has not refreshed a roadmap.
+  final List<Map<String, dynamic>> generatedRoadmap;
 }
 
 /// Reads and writes the signed-in user's document at `users/{uid}`,
@@ -75,7 +79,13 @@ class UserDataService {
   }
 
   static UserRecord _fromMap(Map<String, dynamic> data) {
-    final goal = data['careerGoal'];
+    final goal = data['targetGoal'];
+    final fallbackGoal = data['careerGoal'];
+    final resolvedGoal = goal is String && goal.trim().isNotEmpty
+        ? goal.trim()
+        : fallbackGoal is String && fallbackGoal.trim().isNotEmpty
+        ? fallbackGoal.trim()
+        : starterCareerGoal;
     final resumeName = data['activeResumeName'];
     final rawProfile = data['cvProfile'];
     final summary = data['marketSummary'];
@@ -85,7 +95,7 @@ class UserDataService {
         (summary is String && summary.isNotEmpty);
 
     return UserRecord(
-      careerGoal: goal is String && goal.isNotEmpty ? goal : starterCareerGoal,
+      careerGoal: resolvedGoal,
       careerFit: hasEvaluated ? _asNullableInt(data['careerFit']) : null,
       futureProof: hasEvaluated ? _asNullableInt(data['futureProof']) : null,
       completedPhaseIds: _asIds(data['completedPhaseIds']),
@@ -95,7 +105,21 @@ class UserDataService {
       cvProfile:
           rawProfile is Map ? Map<String, dynamic>.from(rawProfile) : null,
       marketSummary: summary is String && summary.isNotEmpty ? summary : null,
+      generatedRoadmap: _asPhaseMaps(data['generatedRoadmap']),
     );
+  }
+
+  /// Writes the shared target and keeps careerGoal in sync for older reads.
+  static Future<String?> saveTargetGoal(String goal) {
+    final trimmed = goal.trim();
+    return _save({'targetGoal': trimmed, 'careerGoal': trimmed});
+  }
+
+  /// Stores AI roadmap phase maps. Existing phase ids stay in completedPhaseIds.
+  static Future<String?> saveGeneratedRoadmap(
+    List<Map<String, dynamic>> phases,
+  ) {
+    return _save({'generatedRoadmap': phases});
   }
 
   /// Returns null on success, or a short message the screen can show.
@@ -184,10 +208,12 @@ class UserDataService {
   static Map<String, Object> _toMap(UserRecord user) {
     return {
       'careerGoal': user.careerGoal,
+      'targetGoal': user.careerGoal,
       'careerFit': ?user.careerFit,
       'futureProof': ?user.futureProof,
       'completedPhaseIds': user.completedPhaseIds,
       'focusDomains': user.focusDomains,
+      'generatedRoadmap': user.generatedRoadmap,
     };
   }
 
@@ -200,5 +226,16 @@ class UserDataService {
   static List<String> _asIds(Object? value) {
     if (value is! List) return const [];
     return [for (final item in value) if (item is String) item];
+  }
+
+  static List<Map<String, dynamic>> _asPhaseMaps(Object? value) {
+    if (value is! List) return const [];
+    final phases = <Map<String, dynamic>>[];
+    for (final item in value) {
+      if (item is Map) {
+        phases.add(Map<String, dynamic>.from(item));
+      }
+    }
+    return phases;
   }
 }
