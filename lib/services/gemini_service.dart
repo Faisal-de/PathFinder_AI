@@ -3,7 +3,6 @@ import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
-/// Result of checking whether a document is a resume.
 class ResumeInspection {
   const ResumeInspection({
     required this.isResume,
@@ -44,8 +43,6 @@ class GeminiService {
         'https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$_apiKey',
       );
 
-  /// Sends a POST request to Gemini (via Cloud Function proxy if configured,
-  /// otherwise directly with `--dart-define=GEMINI_API_KEY=...`).
   static Future<http.Response> _postWithRetry(
     Map<String, dynamic> payload,
   ) async {
@@ -196,7 +193,6 @@ File name: $fileName
     );
   }
 
-  /// Analyzes a student's uploaded CV (PDF or TXT) in real time and returns structured JSON.
   static Future<Map<String, dynamic>> analyzeResume({
     required Uint8List fileBytes,
     required String mimeType,
@@ -370,7 +366,6 @@ $cvContext
     return phases;
   }
 
-  /// Powers the Contextual AI Career Advisor modal with live responses.
   static Future<String> askCareerAdvisor({
     required String careerTrack,
     required int futureProofIndex,
@@ -425,8 +420,7 @@ Reply in a medium length that is easy to scan. Use either 3 or 4 short bullet po
     return parts[0]['text'] as String;
   }
 
-  /// Evaluates Career Fit & Future-Proof Index against current 2026 tech market
-  /// demand using Gemini AI, with a deterministic fallback if offline.
+  /// Uses a local score when Gemini cannot be reached.
   static Future<Map<String, dynamic>> evaluateMarketMetrics({
     required String careerGoal,
     required int completedPhasesCount,

@@ -6,8 +6,6 @@ import 'package:pathfinder_ai/theme/app_theme.dart';
 import 'package:pathfinder_ai/widgets/advisor_guidance_panel.dart';
 import 'package:pathfinder_ai/widgets/score_gauge.dart';
 
-/// Advanced Interactive Milestone Roadmap with sub-task checklists,
-/// phase filtering, real-time Dashboard sync, and inline Gemini AI sprint coaching.
 class RoadmapScreen extends StatefulWidget {
   const RoadmapScreen({
     super.key,
@@ -168,7 +166,6 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(18, 16, 18, 108),
       children: [
-        // 1. Advanced Telemetry Header
         Container(
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
@@ -267,7 +264,6 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
         ),
         const SizedBox(height: 10),
 
-        // 2. Phase Filter Pills
         Row(
           children: [
             for (final tab in ['All', 'Active', 'Completed']) ...[
@@ -326,7 +322,6 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
             ),
           ),
 
-        // 3. Connected Interactive Timeline Nodes
         for (var pos = 0; pos < visibleIndices.length; pos++)
           _AdvancedTimelineNode(
             phase: _phases[visibleIndices[pos]],
@@ -399,7 +394,6 @@ class _AdvancedTimelineNode extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Left Vertical Rail
           SizedBox(
             width: 34,
             child: Column(
@@ -450,7 +444,6 @@ class _AdvancedTimelineNode extends StatelessWidget {
           ),
           const SizedBox(width: 12),
 
-          // Right Expandable Phase Card
           Expanded(
             child: Padding(
               padding: const EdgeInsets.only(bottom: 14),

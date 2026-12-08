@@ -5,7 +5,6 @@ import 'package:pathfinder_ai/data/dummy_data.dart';
 import 'package:pathfinder_ai/services/auth_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Career goal, scores, CV analysis, and completed roadmap phases for one signed-in user.
 class UserRecord {
   const UserRecord({
     required this.careerGoal,
@@ -127,7 +126,6 @@ class UserDataService {
     return _save({'careerGoal': goal});
   }
 
-  /// Stores the Career Fit and Future-Proof scores from the assessment or market sync.
   static Future<String?> saveScores({
     required int careerFit,
     required int futureProof,
@@ -141,7 +139,6 @@ class UserDataService {
     });
   }
 
-  /// Stores the real-time Gemini CV analysis, scores, and uploaded filename.
   static Future<String?> saveCvAnalysis({
     required String resumeName,
     required int careerFit,
@@ -157,12 +154,10 @@ class UserDataService {
     });
   }
 
-  /// Stores the ids of the roadmap phases the user has checked.
   static Future<String?> saveCompletedPhaseIds(List<String> ids) {
     return _save({'completedPhaseIds': ids});
   }
 
-  /// Stores the user's selected focus domain tags.
   static Future<String?> saveFocusDomains(List<String> domains) {
     return _save({'focusDomains': domains});
   }

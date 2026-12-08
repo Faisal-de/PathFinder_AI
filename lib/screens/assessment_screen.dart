@@ -6,7 +6,6 @@ import 'package:pathfinder_ai/services/user_data_service.dart';
 import 'package:pathfinder_ai/theme/app_theme.dart';
 import 'package:pathfinder_ai/widgets/score_gauge.dart';
 
-/// Multi-step Diagnostic Calibration Console.
 class AssessmentScreen extends StatefulWidget {
   const AssessmentScreen({
     super.key,
@@ -162,7 +161,6 @@ class _AssessmentScreenState extends State<AssessmentScreen> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(18, 16, 18, 108),
       children: [
-        // 1. Calibration Header & Segmented Progress
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
@@ -202,7 +200,6 @@ class _AssessmentScreenState extends State<AssessmentScreen> {
         ),
         const SizedBox(height: 20),
 
-        // 2. Question Prompt Panel
         Container(
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
@@ -237,7 +234,6 @@ class _AssessmentScreenState extends State<AssessmentScreen> {
         ),
         const SizedBox(height: 16),
 
-        // 3. Option Tiles
         for (var i = 0; i < question.options.length; i++) ...[
           InkWell(
             onTap: () => setState(() {
@@ -344,7 +340,6 @@ class _AssessmentScreenState extends State<AssessmentScreen> {
         ],
         const SizedBox(height: 14),
 
-        // 4. Navigation Controls
         Row(
           children: [
             if (_step > 0) ...[

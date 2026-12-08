@@ -12,7 +12,6 @@ Future<void> main() async {
   runApp(const PathFinderApp());
 }
 
-/// App root. Keeps signed-in users logged in until they manually sign out.
 class PathFinderApp extends StatelessWidget {
   const PathFinderApp({super.key});
 

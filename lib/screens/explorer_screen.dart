@@ -6,7 +6,6 @@ import 'package:pathfinder_ai/widgets/advisor_chat_bar.dart';
 import 'package:pathfinder_ai/widgets/advisor_guidance_panel.dart';
 import 'package:pathfinder_ai/widgets/score_gauge.dart';
 
-/// Interactive Career Track Explorer & Live Contextual Gemini Advisor.
 class ExplorerScreen extends StatefulWidget {
   const ExplorerScreen({
     super.key,

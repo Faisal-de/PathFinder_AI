@@ -6,7 +6,6 @@ import 'package:flutter/material.dart';
 import 'package:pathfinder_ai/services/gemini_service.dart';
 import 'package:pathfinder_ai/theme/app_theme.dart';
 
-/// Follow-up field with a "+" action that attaches a checked resume.
 class AdvisorChatBar extends StatefulWidget {
   const AdvisorChatBar({
     super.key,

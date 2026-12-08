@@ -6,7 +6,6 @@ import 'package:pathfinder_ai/theme/app_theme.dart';
 import 'package:pathfinder_ai/widgets/resume_upload_sheet.dart';
 import 'package:pathfinder_ai/widgets/score_gauge.dart';
 
-/// Obsidian Bento Command Dashboard.
 class HomeScreen extends StatelessWidget {
   const HomeScreen({
     super.key,
@@ -102,7 +101,6 @@ class HomeScreen extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(18, 16, 18, 108),
       children: [
-        // 1. Scholar Greeting Strip
         Row(
           children: [
             Expanded(
@@ -146,7 +144,6 @@ class HomeScreen extends StatelessWidget {
         ),
         const SizedBox(height: 18),
 
-        // 2. Primary Bento Telemetry Panel (Dual Gauges)
         Container(
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
@@ -343,7 +340,6 @@ class HomeScreen extends StatelessWidget {
         ),
         const SizedBox(height: 14),
 
-        // 3. Asymmetric 2-Column Bento Row: Target Goal + Roadmap Progress
         IntrinsicHeight(
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -452,7 +448,6 @@ class HomeScreen extends StatelessWidget {
         ),
         const SizedBox(height: 14),
 
-        // 4. AI Resume Scanner Strip
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(

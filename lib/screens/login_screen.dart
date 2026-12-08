@@ -3,7 +3,6 @@ import 'package:pathfinder_ai/screens/main_shell.dart';
 import 'package:pathfinder_ai/services/auth_service.dart';
 import 'package:pathfinder_ai/theme/app_theme.dart';
 
-/// Obsidian Command authentication screen supporting Sign In and Student Registration.
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 
@@ -81,7 +80,6 @@ class _LoginScreenState extends State<LoginScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Editorial Brand Header
                     Row(
                       children: [
                         Container(
@@ -145,7 +143,6 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                     const SizedBox(height: 26),
 
-                    // Segmented Mode Pill
                     Container(
                       padding: const EdgeInsets.all(4),
                       decoration: BoxDecoration(
@@ -170,7 +167,6 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                     const SizedBox(height: 20),
 
-                    // Auth Form Bento Card
                     Container(
                       padding: const EdgeInsets.all(22),
                       decoration: BoxDecoration(

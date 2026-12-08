@@ -2,7 +2,6 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:pathfinder_ai/theme/app_theme.dart';
 
-/// Precision segmented radial dial for Career Fit & AI Future-Proof scores.
 class ScoreGauge extends StatelessWidget {
   const ScoreGauge({
     super.key,
@@ -159,7 +158,6 @@ class _PrecisionDialPainter extends CustomPainter {
   }
 }
 
-/// Compact uppercase micro-pill badge used across cards and headers.
 class StatusPill extends StatelessWidget {
   const StatusPill({
     super.key,

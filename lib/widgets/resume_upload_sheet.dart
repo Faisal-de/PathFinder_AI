@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import '../services/gemini_service.dart';
 import '../theme/app_theme.dart';
 
-/// Opens the [ResumeUploadSheet] modal bottom sheet for CV upload and analysis.
 Future<Map<String, dynamic>?> showResumeIngestionSheet(
   BuildContext context, {
   int? careerFit,

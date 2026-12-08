@@ -6,8 +6,6 @@ import 'package:pathfinder_ai/theme/app_theme.dart';
 import 'package:pathfinder_ai/widgets/resume_upload_sheet.dart';
 import 'package:pathfinder_ai/widgets/score_gauge.dart';
 
-/// Scholar Identity Profile: CV-synced identity, live career snapshot,
-/// extracted CV skills, target goal editor, and persistent focus domains.
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({
     super.key,
@@ -164,7 +162,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(18, 16, 18, 108),
       children: [
-        // 1. Scholar Identity & Career Snapshot Card
         Container(
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
@@ -274,7 +271,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ),
         const SizedBox(height: 14),
 
-        // 2. Resume Vault Card
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
@@ -370,7 +366,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ],
         const SizedBox(height: 14),
 
-        // 3. Target Career Trajectory Editor
         Container(
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
@@ -425,7 +420,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ),
         const SizedBox(height: 14),
 
-        // 4. Domain Focus Tags
         Container(
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
@@ -470,7 +464,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ),
         const SizedBox(height: 18),
 
-        // 5. Sign Out
         OutlinedButton.icon(
           onPressed: _logout,
           icon: const Icon(Icons.logout_rounded, color: AppColors.error),

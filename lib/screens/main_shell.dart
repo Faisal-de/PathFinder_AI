@@ -9,8 +9,6 @@ import 'package:pathfinder_ai/services/gemini_service.dart';
 import 'package:pathfinder_ai/services/user_data_service.dart';
 import 'package:pathfinder_ai/theme/app_theme.dart';
 
-/// Adaptive Command Shell hosting all 5 core modules:
-/// Left Navigation Rail on wide screens, Floating Glass Pill Dock on mobile.
 class MainShell extends StatefulWidget {
   const MainShell({super.key});
 

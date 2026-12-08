@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-/// Warm cream and brown palette. Token names stay the same for every screen.
 class AppColors {
   static const background = Color(0xFFFAF6F0);
   static const surfaceMuted = Color(0xFFEFE6D8);
@@ -40,7 +39,6 @@ class AppColors {
   );
 }
 
-/// Application-wide Material 3 cream and brown theme.
 ThemeData buildAppTheme() {
   final base = ThemeData(
     useMaterial3: true,

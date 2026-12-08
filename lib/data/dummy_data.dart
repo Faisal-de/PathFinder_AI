@@ -11,7 +11,7 @@ class DummyUser {
 const starterCareerGoal =
     'Transition into a Future-Proof Mobile & Cloud Engineering role';
 
-/// Baseline scores (0–100). Replaced by live AI / Firestore evaluation in Phase 2.
+/// Baseline scores (0–100). Live quiz and CV results replace these.
 const careerFitScore = 78;
 const futureProofScore = 84;
 
@@ -42,7 +42,6 @@ const preferenceTags = [
   'UI/UX Architecture',
 ];
 
-/// Detailed skill gap model for the UI cards (ready for Gemini JSON schema mapping).
 class SkillGapItem {
   const SkillGapItem({
     required this.title,
@@ -91,7 +90,6 @@ const detailedSkillGaps = [
   ),
 ];
 
-/// Detailed Stepping-Stone Career Pivot Bridge item.
 class PivotStepItem {
   const PivotStepItem({
     required this.stageLabel,
@@ -135,7 +133,6 @@ const detailedPivotSteps = [
   ),
 ];
 
-/// Role match breakdown for the Career Fit Compass.
 class RoleMatchItem {
   const RoleMatchItem({
     required this.roleTitle,
@@ -176,7 +173,6 @@ const topRoleMatches = [
   ),
 ];
 
-/// Diagnostic assessment question model.
 class AssessmentQuestion {
   const AssessmentQuestion(
     this.prompt,
@@ -363,8 +359,6 @@ bool interestLooksTechnical(String text) {
   return words.any(keywords.contains);
 }
 
-/// Builds an interconnected 8-step diagnostic where each question adapts
-/// to the user's earlier answers (chosen field, skill level, and goal).
 List<AssessmentQuestion> buildAdaptiveQuestions(
   List<int?> answers, {
   String? customInterest,
@@ -1221,7 +1215,6 @@ const roadmapPhases = [
   ),
 ];
 
-/// Career Explorer track model (Section 5 & Section 7 of Project Proposal).
 class CareerTrack {
   const CareerTrack({
     required this.id,

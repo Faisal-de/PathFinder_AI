@@ -1,8 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
 
-/// Email and password auth through Firebase Auth.
 class AuthService {
-  /// The signed-in Firebase user, or null on the login screen.
   static User? get currentUser => FirebaseAuth.instance.currentUser;
 
   /// Returns null on success, or a short message for the login banner.
@@ -41,7 +39,6 @@ class AuthService {
     }
   }
 
-  /// Ends the Firebase session. The profile screen then returns to login.
   static Future<void> signOut() async {
     try {
       await FirebaseAuth.instance.signOut();

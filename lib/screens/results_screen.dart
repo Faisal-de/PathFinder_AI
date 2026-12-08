@@ -7,8 +7,6 @@ import 'package:pathfinder_ai/widgets/score_gauge.dart';
 
 import '../services/gemini_service.dart';
 
-/// Displays Career Fit & AI Future-Proof telemetry report, skill gaps,
-/// pivot steps, and launches [ContextualAdvisorSheet].
 class ResultsScreen extends StatelessWidget {
   const ResultsScreen({
     super.key,
